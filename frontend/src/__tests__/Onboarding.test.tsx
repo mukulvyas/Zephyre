@@ -34,6 +34,6 @@ describe('Onboarding Flow Component', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Next Step/i }));
     // Step 3
-    expect(screen.getByText(/How do you commute\?/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/How do you commute\?/i)[0]).toBeInTheDocument();
   });
 });

@@ -1,17 +1,19 @@
 import React from 'react';
 import { MemberRiskGuidance } from '../types';
-import { Shield, CheckCircle2 } from 'lucide-react';
+import { Shield, CheckCircle2, Trash2 } from 'lucide-react';
 
 interface FamilyCardProps {
   guidance: MemberRiskGuidance;
   compact?: boolean;
   className?: string;
+  onDelete?: (memberId: string) => void;
 }
 
 export const FamilyCard: React.FC<FamilyCardProps> = ({
   guidance,
   compact = false,
   className = '',
+  onDelete,
 }) => {
   // Emoji avatar by relationship/age
   const getAvatar = () => {
@@ -111,8 +113,24 @@ export const FamilyCard: React.FC<FamilyCardProps> = ({
       )}
 
       <div className="flex items-center justify-between pt-1 border-t border-outline-variant/15 text-xs text-on-surface-variant">
-        <span>Sanctuary shield active</span>
-        <CheckCircle2 className="w-4 h-4 text-secondary" />
+        <div className="flex items-center gap-1.5">
+          <CheckCircle2 className="w-4 h-4 text-secondary" />
+          <span>Sanctuary shield active</span>
+        </div>
+        {onDelete && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(guidance.member_id);
+            }}
+            aria-label={`Remove ${guidance.member_name}`}
+            className="text-error/80 hover:text-error flex items-center gap-1 p-1 rounded-lg hover:bg-error-container/20 transition text-[11px]"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Remove</span>
+          </button>
+        )}
       </div>
     </div>
   );

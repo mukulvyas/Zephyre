@@ -145,3 +145,72 @@ async def search_indian_locations(
         geocoding_cache.set(cache_key, results, ttl_seconds=settings.CACHE_TTL_GEOCODING_SECONDS)
 
     return results
+
+
+async def reverse_geocode_indian_location(
+    latitude: float, longitude: float, client: Optional[httpx.AsyncClient] = None
+) -> GeocodingResult:
+    """Reverse geocode coordinates to an Indian city and locality."""
+    cache_key = f"rev:{round(latitude, 3)}:{round(longitude, 3)}"
+    cached = geocoding_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    own_client = client is None
+    http_client = client if client is not None else httpx.AsyncClient(timeout=6.0)
+
+    try:
+        # Step 1: BigDataCloud free client-side reverse geocoding
+        url = f"https://api.bigdatacloud.net/data/reverse-geocode-client?latitude={latitude}&longitude={longitude}&localityLanguage=en"
+        response = await http_client.get(url)
+        if response.status_code == 200:
+            data = response.json()
+            locality = data.get("locality") or data.get("city") or data.get("principalSubdivision") or "Current Location"
+            state = data.get("principalSubdivision") or "India"
+            result = GeocodingResult(
+                name=locality,
+                state=state,
+                latitude=latitude,
+                longitude=longitude,
+                country="India",
+                display_name=f"{locality}, {state}",
+            )
+            geocoding_cache.set(cache_key, result, ttl_seconds=settings.CACHE_TTL_GEOCODING_SECONDS)
+            return result
+    except Exception as e:
+        logger.warning("BigDataCloud reverse geocode failed: %s", str(e))
+    finally:
+        if own_client:
+            await http_client.aclose()
+
+    # Fallback: Find nearest location from known Indian cities by Euclidean distance
+    best_loc = POPULAR_INDIAN_LOCATIONS[0]
+    min_dist_sq = float("inf")
+    for loc in POPULAR_INDIAN_LOCATIONS:
+        d_sq = (loc.latitude - latitude) ** 2 + (loc.longitude - longitude) ** 2
+        if d_sq < min_dist_sq:
+            min_dist_sq = d_sq
+            best_loc = loc
+
+    # If within ~50km (roughly 0.45 deg)
+    if min_dist_sq < 0.2:
+        res = GeocodingResult(
+            name=best_loc.name,
+            state=best_loc.state,
+            latitude=latitude,
+            longitude=longitude,
+            country="India",
+            display_name=f"Near {best_loc.display_name}",
+        )
+    else:
+        res = GeocodingResult(
+            name=f"GPS Area ({latitude:.2f}°N, {longitude:.2f}°E)",
+            state=best_loc.state,
+            latitude=latitude,
+            longitude=longitude,
+            country="India",
+            display_name=f"GPS Location ({latitude:.2f}°N, {longitude:.2f}°E)",
+        )
+
+    geocoding_cache.set(cache_key, res, ttl_seconds=settings.CACHE_TTL_GEOCODING_SECONDS)
+    return res

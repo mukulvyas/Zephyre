@@ -54,7 +54,13 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
         <Route path="/impact" element={<Impact profile={profile} />} />
         <Route
           path="/family"
-          element={<Family profile={profile} onResetData={onResetData} />}
+          element={
+            <Family
+              profile={profile}
+              onUpdateProfile={onUpdateProfile}
+              onResetData={onResetData}
+            />
+          }
         />
         <Route
           path="/onboarding"

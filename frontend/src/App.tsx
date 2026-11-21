@@ -30,6 +30,7 @@ const AppContent: React.FC = () => {
             profile={profile}
             onLanguageChange={(lang) => updateProfile({ language: lang })}
             onOpenSettings={() => navigate('/family')}
+            onUpdateLocation={(loc) => updateProfile({ location: loc })}
             isOfflineMode={true}
           />
         )}

@@ -32,6 +32,20 @@ async def test_location_search_endpoint():
 
 
 @pytest.mark.asyncio
+async def test_reverse_geocode_endpoint():
+    """Verify reverse geocoding endpoint resolves coordinates."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/api/location/reverse?lat=28.5355&lon=77.2410")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "name" in data
+        assert "state" in data
+        assert data["latitude"] == 28.5355
+        assert data["longitude"] == 77.2410
+
+
+@pytest.mark.asyncio
 async def test_aqi_endpoint():
     """Verify live AQI and forecast endpoint."""
     transport = ASGITransport(app=app)
