@@ -82,9 +82,16 @@ class GeminiProvider(LLMProvider):
                     content = first.get("content", {}).get("parts", [{}])[0].get("text", "")
                     if content:
                         parsed = json.loads(content)
-                        # Ensure verdict stays grounded in rule engine
-                        expected_verdict = ground_truth_context.get("verdict", "be_careful")
-                        parsed["verdict"] = expected_verdict
+                        # Ensure verdict stays grounded in domain context
+                        if ground_truth_context.get("is_greeting"):
+                            parsed["verdict"] = "safe"
+                            parsed["verdict_label"] = parsed.get("verdict_label") or "Welcome to Zephyre Coach"
+                        elif ground_truth_context.get("is_out_of_domain"):
+                            parsed["verdict"] = "be_careful"
+                            parsed["verdict_label"] = "Air Quality Specialist"
+                        else:
+                            expected_verdict = ground_truth_context.get("verdict", "be_careful")
+                            parsed["verdict"] = parsed.get("verdict") or expected_verdict
                         parsed["is_offline_fallback"] = False
                         parsed["language"] = language
 

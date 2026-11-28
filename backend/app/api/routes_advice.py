@@ -144,21 +144,52 @@ async def ask_question(request: AskQuestionRequest):
             mentioned_member = m
             break
 
+    q_lower = cleaned_q.lower().strip()
+    q_words = q_lower.split()
+
+    is_greeting = (
+        q_lower in ["hi", "hello", "hey", "hola", "namaste", "good morning", "good afternoon", "good evening", "good night", "what's up", "help", "who are you"]
+        or (len(q_words) <= 3 and any(w in ["hi", "hello", "hey", "namaste"] for w in q_words))
+    )
+
+    out_of_domain_keywords = [
+        "python", "javascript", "code", "coding", "software", "bug", "crypto", "bitcoin",
+        "stock", "invest", "recipe", "cook", "movie", "song", "actor", "cricket score",
+        "football match", "world cup", "homework", "essay"
+    ]
+    is_out_of_domain = any(k in q_lower for k in out_of_domain_keywords) and not any(
+        air_k in q_lower for air_k in ["air", "aqi", "smog", "pollution", "breath", "lungs", "mask", "purifier", "weather", "temperature", "pm25", "pm10", "smoke", "haze"]
+    )
+
     # Determine ground-truth verdict
-    if reading.category in ("Very Poor", "Severe"):
+    if is_greeting:
+        verdict = RiskVerdict.SAFE
+        verdict_label = "Welcome to Zephyre Coach"
+    elif is_out_of_domain:
+        verdict = RiskVerdict.BE_CAREFUL
+        verdict_label = "Air & Health Focus"
+    elif reading.category in ("Very Poor", "Severe"):
         verdict = RiskVerdict.AVOID
+        verdict_label = "Avoid Outdoor Exertion"
     elif reading.category == "Poor":
         verdict = RiskVerdict.BE_CAREFUL if not mentioned_member or not mentioned_member.get("has_asthma_or_respiratory") else RiskVerdict.AVOID
+        verdict_label = "Take Caution Outside"
     else:
         verdict = RiskVerdict.SAFE
+        verdict_label = "Safe for Outdoor Activity"
 
     ground_truth = {
         "aqi": reading.aqi,
         "category": reading.category.value if hasattr(reading.category, "value") else str(reading.category),
         "city": city_name,
+        "temperature": reading.temperature,
+        "humidity": reading.humidity,
         "verdict": verdict.value,
+        "verdict_label": verdict_label,
         "safe_window": f"{forecast.safe_window.start_time} – {forecast.safe_window.end_time}",
         "member_context": mentioned_member.get("name") if mentioned_member else "general family member",
+        "is_greeting": is_greeting,
+        "is_out_of_domain": is_out_of_domain,
     }
 
     # 4. Invoke LLM Provider (with graceful rule-based degradation)

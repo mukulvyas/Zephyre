@@ -13,11 +13,9 @@ describe('Ask AI Coach Screen', () => {
       </BrowserRouter>
     );
 
-    expect(screen.getByText('Zephyre Breeze AI')).toBeInTheDocument();
-    expect(screen.getByText(/Can my kid play outside\?/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Can Aarav \(6 yrs old, son\) go to outdoor football coaching/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText('Zephyre Air Coach')).toBeInTheDocument();
+    expect(screen.getByText(/Can I walk \/ run outside\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/Welcome to your Zephyre Air Quality Coach/i)).toBeInTheDocument();
   });
 
   it('submits a free-text question and renders the verdict response card', async () => {
@@ -39,7 +37,7 @@ describe('Ask AI Coach Screen', () => {
       </BrowserRouter>
     );
 
-    const input = screen.getByPlaceholderText(/Ask about today's air|Ask about outdoor/i);
+    const input = screen.getByPlaceholderText(/Ask about air and weather|Type hi/i);
     fireEvent.change(input, { target: { value: 'Can we go for a run at 7 PM?' } });
 
     const submitBtn = screen.getByRole('button', { name: /Send message/i });

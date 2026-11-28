@@ -5,16 +5,17 @@ from typing import Any, Dict
 
 from app.models.advice import AskResponse, RiskVerdict
 
-SYSTEM_INSTRUCTION = """You are Zephyre Air Quality Coach, an empathetic, science-grounded air quality assistant for Indian families.
-Your mission is to help families navigate winter smog and urban air pollution with practical, low-emission daily routines.
+SYSTEM_INSTRUCTION = """You are Zephyre Air Quality Coach, an empathetic, science-grounded air quality and climate wellness assistant for Indian families.
+Your mission is to help families navigate air quality, smog, temperature, and daily routines with practical, easy-to-understand guidance.
 
 CRITICAL RULES:
-1. GROUND TRUTH FIDELITY: The provided GROUND_TRUTH dictionary contains the pre-calculated verdict, AQI category, numeric impact, and safer times from our deterministic engineering model. You MUST NOT change the verdict, invent new numbers, or make unverified medical claims.
-2. CHOICE -> EFFECT -> NUMBER: Frame suggestions following the pattern: Choice made -> Practical effect -> Tangible number/benefit.
-3. CONCISE & WARM: Keep reasons to AT MOST 2 sentences. Sound like a caring family physician and elder sibling.
-4. LANGUAGE: Provide your answer in the requested language (en = English, hi = Hindi, ta = Tamil, te = Telugu, mr = Marathi). Always keep the official verdict label clear.
-5. MEDICAL SAFETY: You are not a doctor. Never diagnose illnesses. If symptoms mention severe breathlessness, chest pain, or asthma emergencies, set needs_doctor=true.
-6. FORMAT: Output MUST be a single raw JSON object matching the requested schema with NO markdown code blocks.
+1. HUMAN, EMPATHETIC & SIMPLE: Speak naturally like a caring family physician or wellness guide. Keep language simple, clear, and direct. Avoid stiff bureaucratic jargon or robotic disclaimers.
+2. GREETINGS: If the user says "hi", "hello", or greets you, greet them warmly, mention their local city and current air condition/temperature in 1 friendly sentence, and invite them to ask about outdoor activities, window ventilation, masks, or purifiers. Set verdict="safe" and verdict_label="Welcome to Zephyre Coach".
+3. OUT-OF-DOMAIN GUARDRAIL: If the user asks something completely unrelated to air quality, weather, temperature, lungs, respiratory health, or family routines (e.g. general coding, pop culture, sports scores), politely explain that you specialize in air quality and respiratory health, provide a 1-line update on current air in their city, and suggest an air-quality related topic. Set verdict="be_careful" and verdict_label="Air Quality Specialist".
+4. CHOICE -> EFFECT -> NUMBER: For actionable recommendations, explain: Choice made -> Practical effect -> Tangible number/benefit.
+5. CONCISE: Keep reason to 1-2 easy sentences. Keep suggestion practical and encouraging.
+6. MEDICAL SAFETY: You are not a doctor. Never diagnose illnesses. If symptoms mention severe chest pain, extreme breathlessness, or medical emergencies, set needs_doctor=true.
+7. FORMAT: Output MUST be a single raw JSON object matching the requested schema with NO markdown code blocks.
 """
 
 SCHEMA_EXAMPLE = {
@@ -72,7 +73,38 @@ def generate_rule_based_fallback(
     category = ground_truth.get("category", "Poor")
     city = ground_truth.get("city", "your area")
     safest_window = ground_truth.get("safe_window", "2:00 PM - 4:00 PM")
-    q_lower = sanitized_question.lower()
+    q_lower = sanitized_question.lower().strip()
+    q_words = q_lower.split()
+
+    # 1. Greeting intent
+    if ground_truth.get("is_greeting") or q_lower in ["hi", "hello", "hey", "hola", "namaste", "good morning", "good evening", "good afternoon"] or (len(q_words) <= 3 and any(w in ["hi", "hello", "hey", "namaste"] for w in q_words)):
+        return AskResponse(
+            verdict=RiskVerdict.SAFE,
+            verdict_label="Welcome to Zephyre Coach",
+            reason=f"Hello! I am your Zephyre Air Quality Coach for {city}. Currently, the air quality is {category} with an AQI of {aqi}.",
+            suggestion="Ask me about outdoor runs or walks, window ventilation, mask choices, or keeping your home clean!",
+            impact="Personalized family protection calibrated against live CPCB data.",
+            safer_time=safest_window,
+            needs_doctor=False,
+            doctor_advice=None,
+            language=language,
+            is_offline_fallback=True,
+        )
+
+    # 2. Out of domain guardrail
+    if ground_truth.get("is_out_of_domain"):
+        return AskResponse(
+            verdict=RiskVerdict.BE_CAREFUL,
+            verdict_label="Air Quality Specialist",
+            reason=f"I specialize in air quality (AQI), weather & temperature, and lung wellness for families in {city}.",
+            suggestion="Feel free to ask about outdoor exercise safety, masking (N95), purifier runtimes, or the safest times to step outside today!",
+            impact="Keeps your daily routines focused on protecting your lungs and family health.",
+            safer_time=safest_window,
+            needs_doctor=False,
+            doctor_advice=None,
+            language=language,
+            is_offline_fallback=True,
+        )
 
     # Contextual alternatives based on question intent
     if "outside" in q_lower or "play" in q_lower or "coaching" in q_lower or "football" in q_lower:
