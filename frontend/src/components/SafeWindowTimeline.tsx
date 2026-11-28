@@ -1,6 +1,6 @@
 import React from 'react';
 import { SafeWindow } from '../types';
-import { Sun, AlertTriangle, Clock } from 'lucide-react';
+import { Sun, AlertTriangle, Clock, CheckCircle2, Info } from 'lucide-react';
 
 interface SafeWindowTimelineProps {
   safeWindow: SafeWindow;
@@ -10,9 +10,53 @@ interface SafeWindowTimelineProps {
 
 export const SafeWindowTimeline: React.FC<SafeWindowTimelineProps> = ({
   safeWindow,
-  cautionNote = 'Avoid morning walks or park play before 11:00 AM today.',
+  cautionNote,
   className = '',
 }) => {
+  const isCleanAir = safeWindow.category === 'Good' || safeWindow.category === 'Satisfactory';
+  const isModerate = safeWindow.category === 'Moderate';
+
+  // Determine dynamic caution note based on AQI if not provided by backend
+  const resolvedCaution =
+    safeWindow.caution_note ||
+    cautionNote ||
+    (isCleanAir
+      ? 'Air quality is satisfactory. Safe for normal outdoor routines, morning walks, and park play.'
+      : isModerate
+      ? 'Moderate air. Safe for most; sensitive individuals and young kids can take light breaks.'
+      : 'Avoid morning walks and outdoor exercise before 11:00 AM when cold smog stays trapped near the ground.');
+
+  // Dynamic bar colors based on air quality
+  const getSegmentColor = (phase: 'morning' | 'midday' | 'safest' | 'evening' | 'night') => {
+    if (isCleanAir) {
+      if (phase === 'safest') return 'bg-secondary ring-2 ring-surface-container-lowest';
+      if (phase === 'midday') return 'bg-secondary-fixed';
+      return 'bg-secondary-fixed-dim/70';
+    }
+    if (isModerate) {
+      if (phase === 'safest') return 'bg-secondary ring-2 ring-surface-container-lowest';
+      if (phase === 'midday') return 'bg-amber-400';
+      return 'bg-amber-500';
+    }
+    // Poor / Very Poor / Severe
+    if (phase === 'safest') return 'bg-secondary ring-2 ring-surface-container-lowest';
+    if (phase === 'midday') return 'bg-amber-500';
+    return 'bg-error';
+  };
+
+  // Current hour of day to highlight "Now" on timeline
+  const currentHour = new Date().getHours();
+  const activeSlot =
+    currentHour >= 6 && currentHour < 10
+      ? '8am'
+      : currentHour >= 10 && currentHour < 14
+      ? '11am'
+      : currentHour >= 14 && currentHour < 18
+      ? '3pm'
+      : currentHour >= 18 && currentHour < 22
+      ? '7pm'
+      : '11pm';
+
   return (
     <div
       className={`flex flex-col gap-3 rounded-24 bg-surface-container-lowest p-6 shadow-sm border border-outline-variant/20 ${className}`}
@@ -46,41 +90,68 @@ export const SafeWindowTimeline: React.FC<SafeWindowTimelineProps> = ({
       {/* 24-hr visual spark bar */}
       <div className="flex flex-col gap-1.5 mt-2">
         <div className="flex justify-between text-on-surface-variant text-[11px] font-semibold px-1">
-          <span>8 AM</span>
-          <span>11 AM</span>
-          <span className="text-secondary font-bold">3 PM (Best)</span>
-          <span>7 PM</span>
-          <span>11 PM</span>
+          <span className={activeSlot === '8am' ? 'text-primary font-bold inline-flex items-center gap-1' : ''}>
+            8 AM {activeSlot === '8am' && <span className="text-[9px] bg-primary-fixed text-primary px-1.5 py-0.2 rounded-full font-bold">Now</span>}
+          </span>
+          <span className={activeSlot === '11am' ? 'text-primary font-bold inline-flex items-center gap-1' : ''}>
+            11 AM {activeSlot === '11am' && <span className="text-[9px] bg-primary-fixed text-primary px-1.5 py-0.2 rounded-full font-bold">Now</span>}
+          </span>
+          <span className="text-secondary font-bold inline-flex items-center gap-1">
+            3 PM (Best) {activeSlot === '3pm' && <span className="text-[9px] bg-secondary-fixed text-secondary px-1.5 py-0.2 rounded-full font-bold">Now</span>}
+          </span>
+          <span className={activeSlot === '7pm' ? 'text-primary font-bold inline-flex items-center gap-1' : ''}>
+            7 PM {activeSlot === '7pm' && <span className="text-[9px] bg-primary-fixed text-primary px-1.5 py-0.2 rounded-full font-bold">Now</span>}
+          </span>
+          <span className={activeSlot === '11pm' ? 'text-primary font-bold inline-flex items-center gap-1' : ''}>
+            11 PM {activeSlot === '11pm' && <span className="text-[9px] bg-primary-fixed text-primary px-1.5 py-0.2 rounded-full font-bold">Now</span>}
+          </span>
         </div>
 
-        {/* Segmented Bar Visualization */}
+        {/* Dynamic Segmented Bar Visualization */}
         <div
           className="h-4 w-full flex gap-1 rounded-full overflow-hidden p-0.5 bg-surface-container"
           aria-label="Hourly air quality segments"
         >
-          {/* Morning severe */}
-          <div className="h-full flex-1 rounded-full bg-error" title="8 AM: 410 AQI (Severe)" />
-          <div className="h-full flex-1 rounded-full bg-error" title="10 AM: 390 AQI (Very Poor)" />
-          {/* Midday improving */}
-          <div className="h-full flex-1 rounded-full bg-amber-500" title="12 PM: 320 AQI (Poor)" />
-          {/* 2-4 PM best window */}
           <div
-            className="h-full flex-[1.6] rounded-full bg-secondary shadow-sm ring-2 ring-surface-container-lowest"
-            title={`Safest Window: ~${safeWindow.average_aqi} AQI`}
+            className={`h-full flex-1 rounded-full ${getSegmentColor('morning')}`}
+            title={`Morning: ~${Math.round(safeWindow.average_aqi * 1.2)} AQI`}
           />
-          {/* Evening inversion rising */}
-          <div className="h-full flex-1 rounded-full bg-amber-500" title="6 PM: 310 AQI (Poor)" />
-          <div className="h-full flex-1 rounded-full bg-error" title="9 PM: 380 AQI (Very Poor)" />
+          <div
+            className={`h-full flex-1 rounded-full ${getSegmentColor('morning')}`}
+            title={`Late Morning: ~${Math.round(safeWindow.average_aqi * 1.1)} AQI`}
+          />
+          <div
+            className={`h-full flex-1 rounded-full ${getSegmentColor('midday')}`}
+            title={`Midday: ~${Math.round(safeWindow.average_aqi * 0.95)} AQI`}
+          />
+          <div
+            className={`h-full flex-[1.6] rounded-full shadow-sm ${getSegmentColor('safest')}`}
+            title={`Safest Window: ~${safeWindow.average_aqi} AQI (${safeWindow.category})`}
+          />
+          <div
+            className={`h-full flex-1 rounded-full ${getSegmentColor('evening')}`}
+            title={`Evening: ~${Math.round(safeWindow.average_aqi * 1.15)} AQI`}
+          />
+          <div
+            className={`h-full flex-1 rounded-full ${getSegmentColor('night')}`}
+            title={`Night: ~${Math.round(safeWindow.average_aqi * 1.25)} AQI`}
+          />
         </div>
       </div>
 
-      {/* Cautionary note */}
-      {cautionNote && (
-        <div className="flex items-center gap-2 mt-1 px-1 text-on-surface-variant text-xs">
+      {/* Cautionary or Clean Air Directive */}
+      <div className="flex items-center gap-2 mt-1 px-1 text-on-surface-variant text-xs">
+        {isCleanAir ? (
+          <CheckCircle2 className="w-4 h-4 text-secondary flex-shrink-0" />
+        ) : isModerate ? (
+          <Info className="w-4 h-4 text-tertiary flex-shrink-0" />
+        ) : (
           <AlertTriangle className="w-4 h-4 text-error flex-shrink-0" />
-          <span>{cautionNote}</span>
-        </div>
-      )}
+        )}
+        <span className={isCleanAir ? 'text-on-surface font-medium' : undefined}>
+          {resolvedCaution}
+        </span>
+      </div>
     </div>
   );
 };

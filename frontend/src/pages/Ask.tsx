@@ -68,12 +68,17 @@ export const Ask: React.FC<AskProps> = ({ profile }) => {
   const [error, setError] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
 
-  // Quick Questions
+  // Dynamically aligned Quick Questions
+  const childMember = profile.members.find((m) => m.age < 18);
+  const childName = childMember ? childMember.name : 'my child';
+  const currentHour = new Date().getHours();
+  const timeLabel = currentHour < 12 ? 'this morning' : currentHour < 17 ? 'this afternoon' : 'this evening';
+
   const quickQuestions = [
-    { label: 'Can my kid play outside?', prompt: 'Can Aarav play outside after school today?' },
-    { label: 'Should I open the window?', prompt: 'Should I open the window for fresh air this morning?' },
-    { label: 'Best mask for today?', prompt: 'What is the best mask for smog today for elderly parents?' },
-    { label: 'Safe to walk at 6 PM?', prompt: 'Is it safe to walk at 6 PM in the society park today?' },
+    { label: 'Can my kid play outside?', prompt: `Can ${childName} play outside safely ${timeLabel}?` },
+    { label: 'Should I open the window?', prompt: `Should I open the window for fresh air ${timeLabel}?` },
+    { label: 'Best mask for today?', prompt: 'What is the best mask for smog today for family members?' },
+    { label: 'Safe to walk outside?', prompt: `Is it safe to walk outside in the park ${timeLabel}?` },
   ];
 
   const handleSend = async (queryToSend?: string) => {

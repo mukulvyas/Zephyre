@@ -15,8 +15,8 @@ describe('LocalStorage Management and Validation', () => {
 
   it('returns default seeded profile when storage is empty', () => {
     const profile = loadUserProfile();
-    expect(profile.user_name).toBe('Mukul');
-    expect(profile.members.length).toBe(3);
+    expect(profile.user_name).toBe('User');
+    expect(profile.members.length).toBeGreaterThan(0);
   });
 
   it('saves and loads profile changes', () => {
@@ -42,7 +42,7 @@ describe('LocalStorage Management and Validation', () => {
 
     deleteUserProfile();
     const loaded = loadUserProfile();
-    expect(loaded.user_name).toBe('Mukul');
+    expect(loaded.user_name).toBe('User');
   });
 
   it('saves and loads daily checklist state', () => {

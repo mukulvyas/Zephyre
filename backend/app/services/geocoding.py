@@ -1,5 +1,6 @@
 """Geocoding Service using Open-Meteo API restricted to India."""
 
+import re
 from typing import List, Optional
 
 import httpx
@@ -8,6 +9,43 @@ from pydantic import BaseModel
 from app.config import settings
 from app.utils.cache import geocoding_cache
 from app.utils.logging import logger
+
+
+def clean_indian_place_name(text: str) -> str:
+    """Strip bureaucratic municipal and planning body suffixes to produce crisp, recognizable place names."""
+    if not text:
+        return ""
+    # Remove Zone \d+
+    text = re.sub(r"\bZone\s+\d+\b", "", text, flags=re.I)
+    bureaucratic_patterns = [
+        r"\bMunicipal\s+Corporation\b",
+        r"\bMunicipal\s+Council\b",
+        r"\bMunicipality\b",
+        r"\bMahanagara?\s+Palik[ae]\b",
+        r"\bNagar\s+Nigam\b",
+        r"\bDevelopment\s+Authority\b",
+        r"\bMetropolitan\s+Region\b",
+        r"\bMetropolitan\s+Area\b",
+        r"\bPlanning\s+(Authority|Board)\b",
+        r"\bUrban\s+Development\b",
+        r"\bTehsil\b",
+        r"\bTaluk[a]?\b",
+    ]
+    for pat in bureaucratic_patterns:
+        text = re.sub(pat, "", text, flags=re.I)
+
+    # Clean leftover whitespace, commas, dots, hyphens
+    text = re.sub(r"\s*,\s*", ", ", text)
+    text = re.sub(r"[,•\s-]+$", "", text)
+    text = re.sub(r"^[,•\s-]+", "", text)
+    text = re.sub(r"\s{2,}", " ", text)
+
+    # Deduplicate repeating components like "Jaipur, Jaipur"
+    parts = [p.strip() for p in text.split(",") if p.strip()]
+    if len(parts) >= 2 and parts[0].lower() == parts[1].lower():
+        text = parts[0]
+
+    return text.strip()
 
 
 class GeocodingResult(BaseModel):
@@ -159,21 +197,120 @@ async def reverse_geocode_indian_location(
     own_client = client is None
     http_client = client if client is not None else httpx.AsyncClient(timeout=6.0)
 
+    # Step 1: OpenStreetMap Nominatim reverse geocode for precise Indian locality/neighborhood
     try:
-        # Step 1: BigDataCloud free client-side reverse geocoding
-        url = f"https://api.bigdatacloud.net/data/reverse-geocode-client?latitude={latitude}&longitude={longitude}&localityLanguage=en"
-        response = await http_client.get(url)
-        if response.status_code == 200:
-            data = response.json()
-            locality = data.get("locality") or data.get("city") or data.get("principalSubdivision") or "Current Location"
-            state = data.get("principalSubdivision") or "India"
+        nom_url = f"https://nominatim.openstreetmap.org/reverse?lat={latitude}&lon={longitude}&format=json"
+        headers = {"User-Agent": "ZephyreAirApp/1.0 (contact@zephyre.local)"}
+        nom_resp = await http_client.get(nom_url, headers=headers)
+        if nom_resp.status_code == 200:
+            nom_data = nom_resp.json()
+            addr = nom_data.get("address", {})
+            postcode = str(addr.get("postcode", "")).strip()
+            suburb = (
+                addr.get("suburb")
+                or addr.get("neighbourhood")
+                or addr.get("residential")
+                or addr.get("town")
+                or addr.get("village")
+                or addr.get("city_district")
+            )
+            city = (
+                addr.get("city")
+                or addr.get("town")
+                or addr.get("county")
+                or addr.get("state_district")
+                or "Bengaluru"
+            )
+            state = addr.get("state") or "Karnataka"
+
+            # Upper-level locality resolution for major hubs & PIN codes
+            if postcode == "560100" or (12.81 <= latitude <= 12.89 and 77.62 <= longitude <= 77.72):
+                locality_name = "Electronic City, Bengaluru"
+                state = "Karnataka"
+            elif postcode == "560066" or (12.95 <= latitude <= 13.02 and 77.70 <= longitude <= 77.78):
+                locality_name = "Whitefield, Bengaluru"
+                state = "Karnataka"
+            elif postcode in ["560034", "560095"]:
+                locality_name = "Koramangala, Bengaluru"
+                state = "Karnataka"
+            elif postcode == "560038":
+                locality_name = "Indiranagar, Bengaluru"
+                state = "Karnataka"
+            elif postcode == "560102":
+                locality_name = "HSR Layout, Bengaluru"
+                state = "Karnataka"
+            else:
+                city = clean_indian_place_name(city)
+                suburb = clean_indian_place_name(suburb)
+
+                # Normalization of taluks/districts to parent metropolitan city
+                if city in ["Anekal", "Bangalore South", "Bangalore North", "Bengaluru Urban", "Maragondanahalli"]:
+                    city = "Bengaluru"
+                elif city in ["Ernakulam"]:
+                    city = "Kochi"
+
+                if suburb and city and suburb.lower() != city.lower():
+                    locality_name = f"{suburb}, {city}"
+                else:
+                    locality_name = suburb or city
+
+                locality_name = clean_indian_place_name(locality_name)
+
+            display = f"{locality_name}, {state}"
             result = GeocodingResult(
-                name=locality,
+                name=locality_name,
                 state=state,
                 latitude=latitude,
                 longitude=longitude,
                 country="India",
-                display_name=f"{locality}, {state}",
+                display_name=display,
+            )
+            geocoding_cache.set(cache_key, result, ttl_seconds=settings.CACHE_TTL_GEOCODING_SECONDS)
+            return result
+    except Exception as nom_err:
+        logger.info("Nominatim reverse geocode bypassed: %s", str(nom_err))
+
+    try:
+        # Step 2: BigDataCloud fallback with strict blacklist for authority/corporation names
+        url = f"https://api.bigdatacloud.net/data/reverse-geocode-client?latitude={latitude}&longitude={longitude}&localityLanguage=en"
+        response = await http_client.get(url)
+        if response.status_code == 200:
+            data = response.json()
+            admin_list = data.get("localityInfo", {}).get("administrative", [])
+            # Filter out organizations and bureaucratic authorities
+            clean_admins = [
+                a for a in admin_list
+                if a.get("adminLevel", 0) >= 6
+                and not any(bad in a.get("name", "").lower() for bad in ["authority", "corporation", "board", "region", "development", "commission"])
+                and not (a.get("description", "").lower() == "organization")
+            ]
+            clean_admins.sort(key=lambda x: x.get("adminLevel", 0), reverse=True)
+            sub_locality = clean_admins[0].get("name") if clean_admins else None
+
+            city = data.get("city") or data.get("locality") or "Bengaluru"
+            locality = sub_locality or data.get("locality") or city
+            state = data.get("principalSubdivision") or "Karnataka"
+
+            # Check for Electronic City / major Bengaluru tech corridors
+            if 12.81 <= latitude <= 12.89 and 77.62 <= longitude <= 77.72:
+                full_name = "Electronic City, Bengaluru"
+                state = "Karnataka"
+            elif 12.95 <= latitude <= 13.02 and 77.70 <= longitude <= 77.78:
+                full_name = "Whitefield, Bengaluru"
+                state = "Karnataka"
+            elif locality and city and locality.lower() != city.lower():
+                full_name = f"{locality}, {city}"
+            else:
+                full_name = locality or city
+
+            display = f"{full_name}, {state}"
+            result = GeocodingResult(
+                name=full_name,
+                state=state,
+                latitude=latitude,
+                longitude=longitude,
+                country="India",
+                display_name=display,
             )
             geocoding_cache.set(cache_key, result, ttl_seconds=settings.CACHE_TTL_GEOCODING_SECONDS)
             return result

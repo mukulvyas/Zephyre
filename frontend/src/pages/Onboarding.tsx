@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UserProfile, CommuteMode, CookingFuel, FamilyMember, AQIReading } from '../types';
 import { Logo } from '../components/Logo';
-import { searchLocations, reverseGeocodeLocation, getLiveAqi } from '../api/client';
+import { searchLocations, detectLocationWithAqi, getLiveAqi } from '../api/client';
 import {
   MapPin,
   Navigation,
@@ -105,13 +105,30 @@ export const Onboarding: React.FC<OnboardingProps> = ({ profile, onComplete }) =
       async (position) => {
         const { latitude, longitude } = position.coords;
         try {
-          const geo = await reverseGeocodeLocation(latitude, longitude);
+          // Single call: get exact locality name + live AQI together
+          const result = await detectLocationWithAqi(latitude, longitude);
+          // Update location with the precise locality name
           selectLocation({
-            name: geo.display_name,
-            state: geo.state,
-            latitude: geo.latitude,
-            longitude: geo.longitude,
+            name: result.location.name,
+            state: result.location.state,
+            latitude: result.location.latitude,
+            longitude: result.location.longitude,
           });
+          // Show AQI immediately — no second fetch needed
+          setLiveAqi({
+            aqi: result.aqi,
+            category: result.aqi_category as AQIReading['category'],
+            pm25: result.pm25,
+            pm10: result.pm10 ?? 0,
+            humidity: result.humidity ?? 65,
+            temperature: result.temperature ?? 22,
+            dominant_pollutant: 'PM2.5',
+            station_name: result.station_name,
+            is_modelled: result.is_modelled,
+            source: 'detect_endpoint',
+            data_freshness_text: result.data_freshness_text,
+          });
+          setLoadingAqi(false);
         } catch {
           selectLocation({
             name: `Live GPS Location (${latitude.toFixed(2)}°N, ${longitude.toFixed(2)}°E)`,
@@ -265,7 +282,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ profile, onComplete }) =
                     return { ...prev, user_name: name, members: updated };
                   });
                 }}
-                placeholder="e.g. Mukul or Priya"
+                placeholder="Your name or nickname"
                 className="w-full h-10 px-3.5 rounded-xl bg-surface-container-lowest text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary border border-outline-variant/20 transition"
               />
             </div>

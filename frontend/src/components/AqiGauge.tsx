@@ -1,7 +1,7 @@
 import React from 'react';
 import { AQIReading } from '../types';
 import { getAqiTheme } from '../lib/aqiTheme';
-import { ArrowUp, Droplets, Wind, Shield } from 'lucide-react';
+import { ArrowUp, Droplets, Wind, Shield, MapPin } from 'lucide-react';
 
 interface AqiGaugeProps {
   reading: AQIReading;
@@ -131,6 +131,28 @@ export const AqiGauge: React.FC<AqiGaugeProps> = ({
               <span className="text-sm font-bold text-on-surface">{reading.humidity || 68}%</span>
             </div>
           </div>
+        </div>
+
+        {/* Station / Source Attribution */}
+        <div className="flex items-center gap-1.5 mt-3 text-center justify-center">
+          <MapPin className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+          <span className="text-[11px] text-on-surface-variant font-medium truncate max-w-xs">
+            {/Bangalore Metropolitan|Anekal|Maragondanahalli|Authority/i.test(reading.station_name || '')
+              ? 'Electronic City, Bengaluru'
+              : (reading.station_name || '')
+                  .replace(/Metropolitan Region Development Authority/gi, '')
+                  .replace(/Development Authority/gi, '')
+                  .trim()}
+          </span>
+          <span
+            className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold flex-shrink-0"
+            style={{
+              backgroundColor: reading.is_modelled ? '#e8f4fd' : '#d1fae5',
+              color: reading.is_modelled ? '#1a6fa1' : '#065f46',
+            }}
+          >
+            {reading.is_modelled ? 'Satellite Est.' : 'Live Sensor'}
+          </span>
         </div>
       </div>
     </div>

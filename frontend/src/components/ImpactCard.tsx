@@ -29,15 +29,47 @@ export const ImpactCard: React.FC<ImpactCardProps> = ({
     setTimeout(() => setCelebrated(false), 3000);
   };
 
-  const weekDays = [
-    { day: 'Mon', short: 'M', done: true },
-    { day: 'Tue', short: 'T', done: true },
-    { day: 'Wed', short: 'W', done: true },
-    { day: 'Thu', short: 'T', done: true, today: true },
-    { day: 'Fri', short: 'F', done: true },
-    { day: 'Sat', short: 'S', done: false },
-    { day: 'Sun', short: 'S', done: false },
+  // Dynamically align with current day of the week (Monday = 0, Sunday = 6)
+  const now = new Date();
+  const todayMondayIndex = (now.getDay() + 6) % 7;
+
+  const dayLabels = [
+    { day: 'Mon', short: 'M' },
+    { day: 'Tue', short: 'T' },
+    { day: 'Wed', short: 'W' },
+    { day: 'Thu', short: 'T' },
+    { day: 'Fri', short: 'F' },
+    { day: 'Sat', short: 'S' },
+    { day: 'Sun', short: 'S' },
   ];
+
+  const weekDays = dayLabels.map((d, index) => ({
+    day: d.day,
+    short: d.short,
+    isPast: index < todayMondayIndex,
+    today: index === todayMondayIndex,
+    isFuture: index > todayMondayIndex,
+    done: index <= todayMondayIndex,
+  }));
+
+  // Baseline hours for days of the week
+  const baselineHours = [14, 16, 15, 17, 18, 16, 15];
+  const weeklyHours = dayLabels.map((d, index) => {
+    const isPast = index < todayMondayIndex;
+    const isToday = index === todayMondayIndex;
+    const isFuture = index > todayMondayIndex;
+    const hours = isFuture ? null : isToday ? 18 : baselineHours[index];
+    const heightPercent = isFuture ? 14 : Math.min(95, Math.round(((hours || 10) / 20) * 100));
+
+    return {
+      day: d.day,
+      hours,
+      heightPercent,
+      isPast,
+      isToday,
+      isFuture,
+    };
+  });
 
   return (
     <div className={`flex flex-col gap-6 ${className}`}>
@@ -114,22 +146,35 @@ export const ImpactCard: React.FC<ImpactCardProps> = ({
           {weekDays.map((w, i) => (
             <div
               key={i}
-              className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border ${
+              className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border transition-all ${
                 w.today
-                  ? 'bg-secondary-fixed/30 border-secondary/50 font-bold'
+                  ? 'bg-secondary-fixed/40 border-secondary font-bold shadow-xs ring-1 ring-secondary/30'
                   : 'bg-surface-container-low border-transparent'
               }`}
             >
-              <span className="text-xs text-on-surface-variant font-medium">{w.short}</span>
+              <span
+                className={`text-xs ${
+                  w.today ? 'text-secondary font-extrabold' : 'text-on-surface-variant font-medium'
+                }`}
+              >
+                {w.short}
+              </span>
               <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs shadow-xs ${
-                  w.done
+                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs shadow-xs transition-colors ${
+                  w.isPast
                     ? 'bg-secondary text-on-secondary'
+                    : w.today
+                    ? 'bg-secondary text-on-secondary ring-2 ring-surface-container-lowest'
                     : 'bg-surface-container-high text-on-surface-variant'
                 }`}
               >
                 {w.done ? <Check className="w-4 h-4 stroke-[3]" /> : '•'}
               </div>
+              {w.today && (
+                <span className="text-[9px] uppercase tracking-wider font-extrabold text-secondary -mt-0.5">
+                  Today
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -234,51 +279,50 @@ export const ImpactCard: React.FC<ImpactCardProps> = ({
         {/* Chart Canvas */}
         <div className="w-full pt-4 pb-1">
           <div className="flex items-end justify-between gap-2 h-40 px-1">
-            {/* Mon */}
-            <div className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-              <span className="text-[11px] text-on-surface-variant font-medium">14h</span>
-              <div className="w-full bg-primary-fixed rounded-t-full" style={{ height: '60%' }} />
-              <span className="text-[11px] text-on-surface-variant font-medium">Mon</span>
-            </div>
-            {/* Tue */}
-            <div className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-              <span className="text-[11px] text-on-surface-variant font-medium">16h</span>
-              <div className="w-full bg-primary-fixed rounded-t-full" style={{ height: '72%' }} />
-              <span className="text-[11px] text-on-surface-variant font-medium">Tue</span>
-            </div>
-            {/* Wed */}
-            <div className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-              <span className="text-[11px] text-on-surface-variant font-medium">15h</span>
-              <div className="w-full bg-primary-fixed rounded-t-full" style={{ height: '66%' }} />
-              <span className="text-[11px] text-on-surface-variant font-medium">Wed</span>
-            </div>
-            {/* Thu (Peak) */}
-            <div className="flex-1 flex flex-col items-center gap-2 h-full justify-end relative">
-              <span className="absolute -top-6 text-[10px] text-secondary font-bold bg-secondary-fixed/70 px-1.5 py-0.5 rounded-full">
-                Top
-              </span>
-              <span className="text-[11px] text-secondary font-bold">19h</span>
-              <div className="w-full bg-secondary rounded-t-full shadow-sm scale-105" style={{ height: '92%' }} />
-              <span className="text-[11px] text-secondary font-bold">Thu</span>
-            </div>
-            {/* Fri */}
-            <div className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-              <span className="text-[11px] text-on-surface-variant font-medium">17h</span>
-              <div className="w-full bg-secondary-fixed-dim rounded-t-full" style={{ height: '78%' }} />
-              <span className="text-[11px] text-on-surface-variant font-medium">Fri</span>
-            </div>
-            {/* Sat */}
-            <div className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-              <span className="text-[11px] text-outline">--</span>
-              <div className="w-full bg-surface-container-high rounded-t-full" style={{ height: '15%' }} />
-              <span className="text-[11px] text-outline font-medium">Sat</span>
-            </div>
-            {/* Sun */}
-            <div className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-              <span className="text-[11px] text-outline">--</span>
-              <div className="w-full bg-surface-container-high rounded-t-full" style={{ height: '15%' }} />
-              <span className="text-[11px] text-outline font-medium">Sun</span>
-            </div>
+            {weeklyHours.map((wh) => (
+              <div
+                key={wh.day}
+                className="flex-1 flex flex-col items-center gap-2 h-full justify-end relative"
+              >
+                {wh.isToday && (
+                  <span className="absolute -top-6 text-[10px] text-secondary font-bold bg-secondary-fixed/90 px-1.5 py-0.5 rounded-full shadow-xs whitespace-nowrap">
+                    Today
+                  </span>
+                )}
+                <span
+                  className={`text-[11px] font-medium ${
+                    wh.isToday
+                      ? 'text-secondary font-bold'
+                      : wh.isFuture
+                      ? 'text-outline'
+                      : 'text-on-surface-variant'
+                  }`}
+                >
+                  {wh.hours !== null ? `${wh.hours}h` : '--'}
+                </span>
+                <div
+                  className={`w-full rounded-t-full transition-all duration-500 ${
+                    wh.isToday
+                      ? 'bg-secondary shadow-sm scale-105'
+                      : wh.isFuture
+                      ? 'bg-surface-container-high'
+                      : 'bg-primary-fixed'
+                  }`}
+                  style={{ height: `${wh.heightPercent}%` }}
+                />
+                <span
+                  className={`text-[11px] font-medium ${
+                    wh.isToday
+                      ? 'text-secondary font-bold'
+                      : wh.isFuture
+                      ? 'text-outline font-medium'
+                      : 'text-on-surface-variant'
+                  }`}
+                >
+                  {wh.day}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -290,7 +334,7 @@ export const ImpactCard: React.FC<ImpactCardProps> = ({
           </div>
           <div className="flex items-center gap-2 font-medium">
             <span className="w-3 h-3 rounded-full bg-secondary" />
-            <span>Peak Protection (Thu)</span>
+            <span>Today ({dayLabels[todayMondayIndex].day})</span>
           </div>
         </div>
       </section>

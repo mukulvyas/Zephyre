@@ -56,8 +56,21 @@ def find_safest_outdoor_window(hourly_points: List[HourlyForecastPoint]) -> Tupl
     start_str = fmt_hour(start_h)
     end_str = fmt_hour(end_h)
 
-    reason = f"AQI dips to ~{avg_aqi} with daytime sunlight dispersal. Essential errands are best scheduled here."
-    caution = "Avoid morning walks and strenuous exercise before 11:00 AM when cold smog stays trapped near the ground."
+    if avg_aqi <= 50:
+        reason = f"Air is crisp and clean (AQI ~{avg_aqi}). Great conditions for all outdoor activities throughout the day."
+        caution = "Air quality is good. Safe for morning walks, jogging, and outdoor children play."
+    elif avg_aqi <= 100:
+        reason = f"Air is satisfactory (AQI ~{avg_aqi}). Pleasant conditions for outdoor routines, commutes, and fresh air."
+        caution = "Air quality is satisfactory. Safe for normal outdoor activities and morning walks."
+    elif avg_aqi <= 200:
+        reason = f"AQI improves to ~{avg_aqi} in this window. Prefer this time for essential outdoor chores."
+        caution = "Moderate air. Sensitive individuals and young kids should take easy breaks during outdoor play."
+    elif avg_aqi <= 300:
+        reason = f"AQI dips to ~{avg_aqi} with daytime sunlight dispersal. Quick errands are best scheduled here."
+        caution = "Poor air quality. Avoid morning walks before 11:00 AM when cold smog stays trapped near the ground."
+    else:
+        reason = f"AQI dips to ~{avg_aqi} with daytime sunlight dispersal. Quick errands are best scheduled here."
+        caution = "Avoid morning walks and outdoor exercise before 11:00 AM when cold smog stays trapped near the ground."
 
     # Mark points
     for p in hourly_points:
@@ -70,6 +83,7 @@ def find_safest_outdoor_window(hourly_points: List[HourlyForecastPoint]) -> Tupl
             average_aqi=avg_aqi,
             category=cat,
             reason=reason,
+            caution_note=caution,
         ),
         caution,
     )

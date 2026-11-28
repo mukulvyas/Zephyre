@@ -37,6 +37,7 @@ class SafeWindow(BaseModel):
     average_aqi: int = Field(..., description="Average AQI during this window")
     category: AqiCategory
     reason: str = Field(..., description="Why this window is safest (e.g. sunlight dispersal)")
+    caution_note: Optional[str] = Field(None, description="Dynamic caution directive tailored to current AQI")
 
 
 class ForecastResponse(BaseModel):

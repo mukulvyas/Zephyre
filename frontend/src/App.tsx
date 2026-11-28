@@ -10,7 +10,7 @@ const AppContent: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const isOnboarding = location.pathname === '/onboarding';
+  const isAuthPage = location.pathname === '/login' || location.pathname === '/onboarding';
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex justify-center text-on-surface font-sans antialiased">
@@ -24,13 +24,17 @@ const AppContent: React.FC = () => {
           Skip to main content
         </a>
 
-        {/* Top Header (omitted during onboarding for focused wizard) */}
-        {!isOnboarding && (
+        {/* Top Header (omitted during login & onboarding for focused flow) */}
+        {!isAuthPage && (
           <Header
             profile={profile}
             onLanguageChange={(lang) => updateProfile({ language: lang })}
             onOpenSettings={() => navigate('/family')}
             onUpdateLocation={(loc) => updateProfile({ location: loc })}
+            onLogout={() => {
+              resetProfile();
+              navigate('/login');
+            }}
             isOfflineMode={true}
           />
         )}
@@ -40,7 +44,7 @@ const AppContent: React.FC = () => {
           id="main-content"
           tabIndex={-1}
           className={`flex-1 w-full transition-all ${
-            isOnboarding ? 'p-0' : 'pt-20 pb-28 px-4'
+            isAuthPage ? 'p-0' : 'pt-20 pb-28 px-4'
           }`}
         >
           <AppRoutes
@@ -51,7 +55,7 @@ const AppContent: React.FC = () => {
         </main>
 
         {/* Bottom Navigation */}
-        {!isOnboarding && <BottomNav />}
+        {!isAuthPage && <BottomNav />}
       </div>
     </div>
   );

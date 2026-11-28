@@ -63,7 +63,24 @@ async def get_daily_advice(profile: UserProfile):
     lifestyle = generate_lifestyle_banner(reading.category)
     region_info = get_region_context(loc.state or loc.name)
 
-    greeting = f"Good morning, {profile.user_name.strip()}."
+    # Dynamic time-based greeting (Asia/Kolkata timezone)
+    from datetime import datetime
+    try:
+        from zoneinfo import ZoneInfo
+        current_hour = datetime.now(ZoneInfo("Asia/Kolkata")).hour
+    except Exception:
+        current_hour = datetime.now().hour
+
+    if 4 <= current_hour < 12:
+        period = "morning"
+    elif 12 <= current_hour < 17:
+        period = "afternoon"
+    elif 17 <= current_hour < 21:
+        period = "evening"
+    else:
+        period = "night"
+
+    greeting = f"Good {period}, {profile.user_name.strip()}."
 
     return DailyAdviceResponse(
         greeting=greeting,

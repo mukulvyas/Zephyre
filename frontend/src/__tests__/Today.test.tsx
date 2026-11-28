@@ -7,7 +7,7 @@ import { SEEDED_DEMO_PROFILE } from '../lib/storage';
 // Mock client api
 vi.mock('../api/client', () => ({
   getDailyAdvice: vi.fn().mockResolvedValue({
-    greeting: 'Good morning, Mukul.',
+    greeting: 'Good morning, Alex.',
     one_line_instruction: 'Keep windows sealed and bundle up with an N95 when stepping out.',
     aqi_reading: {
       aqi: 384,
@@ -32,7 +32,7 @@ vi.mock('../api/client', () => ({
     family_guidance: [
       {
         member_id: 'm1',
-        member_name: 'Mukul',
+        member_name: 'Alex',
         relationship: 'Self',
         age: 34,
         risk_score: 55,
@@ -69,9 +69,10 @@ describe('Today Screen Component', () => {
       </BrowserRouter>
     );
 
-    expect(await screen.findByText(/Good morning, Mukul/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Good (morning|afternoon|evening|night), (User|Alex)/i)).toBeInTheDocument();
     expect(screen.getByText('384')).toBeInTheDocument();
-    expect(screen.getByText(/Greater Kailash II, New Delhi/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Greater Kailash II, New Delhi/i).length).toBeGreaterThan(0);
+    expect(screen.getByTitle(/Refresh live air quality/i)).toBeInTheDocument();
   });
 
   it('renders safest outdoor window forecast', async () => {

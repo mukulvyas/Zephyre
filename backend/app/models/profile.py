@@ -56,7 +56,7 @@ class LocationProfile(BaseModel):
 
 
 class UserProfile(BaseModel):
-    user_name: str = Field("Mukul", max_length=50)
+    user_name: str = Field("User", max_length=50)
     language: str = Field("en", description="en, hi, ta, te, mr")
     location: LocationProfile = Field(
         default_factory=lambda: LocationProfile(
@@ -70,8 +70,8 @@ class UserProfile(BaseModel):
         default_factory=lambda: [
             FamilyMember(
                 id="m1",
-                name="Mukul",
-                age=34,
+                name="User",
+                age=30,
                 relationship="Self",
                 has_asthma_or_respiratory=False,
                 commute_mode=CommuteMode.METRO,

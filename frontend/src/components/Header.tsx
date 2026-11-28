@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Logo } from './Logo';
 import { UserProfile, LocationProfile } from '../types';
-import { reverseGeocodeLocation } from '../api/client';
-import { MapPin, Navigation, Users, LogOut, Check, Loader2 } from 'lucide-react';
+import { detectLocationWithAqi } from '../api/client';
+import { logoutUser, getActiveUsername, isGuestUser } from '../lib/auth';
+import { cleanLocationName } from '../lib/storage';
+import { MapPin, Navigation, Users, LogOut, Check, Loader2, LogIn } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 interface HeaderProps {
@@ -10,6 +12,7 @@ interface HeaderProps {
   onLanguageChange: (lang: string) => void;
   onOpenSettings?: () => void;
   onUpdateLocation?: (loc: LocationProfile) => void;
+  onLogout?: () => void;
   isOfflineMode?: boolean;
 }
 
@@ -17,11 +20,25 @@ export const Header: React.FC<HeaderProps> = ({
   profile,
   onOpenSettings,
   onUpdateLocation,
+  onLogout,
 }) => {
   const navigate = useNavigate();
   const [showMenu, setShowMenu] = useState(false);
   const [isDetectingGps, setIsDetectingGps] = useState(false);
   const [gpsSuccess, setGpsSuccess] = useState(false);
+  const activeUsername = getActiveUsername();
+
+  const handleLogout = () => {
+    logoutUser();
+    setShowMenu(false);
+    if (onLogout) {
+      onLogout();
+    } else {
+      navigate('/login');
+    }
+  };
+
+  const initial = (profile.user_name || activeUsername || 'U').charAt(0).toUpperCase();
 
   const handleLiveGps = () => {
     if (!navigator.geolocation) {
@@ -34,13 +51,13 @@ export const Header: React.FC<HeaderProps> = ({
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         try {
-          const res = await reverseGeocodeLocation(pos.coords.latitude, pos.coords.longitude);
+          const result = await detectLocationWithAqi(pos.coords.latitude, pos.coords.longitude);
           if (onUpdateLocation) {
             onUpdateLocation({
-              name: res.display_name,
-              state: res.state,
-              latitude: res.latitude,
-              longitude: res.longitude,
+              name: result.location.name,
+              state: result.location.state,
+              latitude: result.location.latitude,
+              longitude: result.location.longitude,
             });
           }
           setGpsSuccess(true);
@@ -70,6 +87,17 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right: Notifications & Profile Avatar */}
         <div className="flex items-center gap-1.5 flex-shrink-0 relative">
+          {isGuestUser() && (
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary text-on-primary text-xs font-bold shadow-xs hover:bg-primary-container transition active:scale-95 cursor-pointer mr-0.5"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign In</span>
+            </button>
+          )}
+
           <button
             type="button"
             aria-label="Notifications"
@@ -83,33 +111,52 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => setShowMenu((prev) => !prev)}
-            className="w-10 h-10 flex items-center justify-center rounded-full hover:opacity-90 transition-opacity ring-2 ring-primary-fixed"
+            className="w-9 h-9 flex items-center justify-center rounded-full bg-primary-container text-on-primary-container font-extrabold text-sm ring-2 ring-primary-fixed shadow-xs hover:opacity-90 transition cursor-pointer"
             aria-label="User profile settings"
           >
-            <img
-              alt={profile.user_name}
-              className="w-8 h-8 rounded-full object-cover"
-              src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80"
-            />
+            <span>{isGuestUser() ? '👤' : initial}</span>
           </button>
 
           {/* Profile Popover Menu */}
           {showMenu && (
             <div className="absolute top-12 right-0 w-64 bg-surface-container-lowest rounded-24 shadow-xl border border-outline-variant/30 p-4 flex flex-col gap-3 text-left animate-fade-in z-50">
               <div className="flex items-center gap-3 pb-2 border-b border-outline-variant/15">
-                <img
-                  alt={profile.user_name}
-                  className="w-10 h-10 rounded-full object-cover ring-2 ring-primary"
-                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80"
-                />
+                <div className="w-10 h-10 rounded-full bg-primary-container text-on-primary-container font-extrabold text-base flex items-center justify-center ring-2 ring-primary">
+                  {isGuestUser() ? '👤' : initial}
+                </div>
                 <div className="flex flex-col min-w-0">
-                  <span className="text-sm font-bold text-on-surface truncate">{profile.user_name}</span>
+                  <span className="text-sm font-bold text-on-surface truncate">
+                    {isGuestUser() ? 'Guest Mode' : profile.user_name}
+                  </span>
+                  {isGuestUser() ? (
+                    <span className="text-[10px] text-amber-600 font-semibold">Data not saved to account</span>
+                  ) : activeUsername ? (
+                    <span className="text-[10px] text-on-surface-variant truncate">@{activeUsername}</span>
+                  ) : null}
                   <span className="text-[11px] text-on-surface-variant truncate flex items-center gap-1">
                     <MapPin className="w-3 h-3 text-primary flex-shrink-0" />
-                    {profile.location.name.split(',')[0]}
+                    {cleanLocationName(profile.location.name, profile.location.state, profile.location.latitude, profile.location.longitude).locality}
                   </span>
                 </div>
               </div>
+
+              {/* Prominent Sign In Option for Guests */}
+              {isGuestUser() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMenu(false);
+                    navigate('/login');
+                  }}
+                  className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-primary text-on-primary font-bold text-xs shadow-xs hover:bg-primary-container transition active:scale-98 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2">
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Sign In / Create Account</span>
+                  </div>
+                  <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full">Save Data</span>
+                </button>
+              )}
 
               {/* Action: Live GPS Update */}
               <button
@@ -146,17 +193,14 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="text-[10px] text-on-surface-variant">Manage</span>
               </button>
 
-              {/* Action: Switch User / Login Screen */}
+              {/* Action: Sign Out / Exit Guest */}
               <button
                 type="button"
-                onClick={() => {
-                  setShowMenu(false);
-                  navigate('/onboarding');
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-primary hover:bg-primary-fixed/20 transition pt-1"
+                onClick={handleLogout}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-error hover:bg-error-container/20 transition pt-1 border-t border-outline-variant/10 cursor-pointer"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Switch Profile / Login</span>
+                <LogOut className="w-3.5 h-3.5 text-error" />
+                <span>{isGuestUser() ? 'Exit Guest & Log In' : `Log Out (${profile.user_name})`}</span>
               </button>
             </div>
           )}

@@ -10,7 +10,7 @@ interface ImpactProps {
   profile: UserProfile;
 }
 
-export const Impact: React.FC<ImpactProps> = () => {
+export const Impact: React.FC<ImpactProps> = ({ profile }) => {
   const [report, setReport] = useState<ImpactReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +21,7 @@ export const Impact: React.FC<ImpactProps> = () => {
     try {
       const checked = loadTodayChecklist();
       const activeIds = Object.keys(checked).filter((k) => checked[k]);
-      const data = await getImpactReport(activeIds);
+      const data = await getImpactReport(activeIds, profile?.location?.name);
       setReport(data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load impact report');

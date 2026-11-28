@@ -46,6 +46,25 @@ async def test_reverse_geocode_endpoint():
 
 
 @pytest.mark.asyncio
+async def test_detect_location_with_aqi_endpoint():
+    """Verify detect endpoint returns both precise location name and live AQI together."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/api/location/detect?lat=28.5355&lon=77.2410")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "location" in data
+        assert "aqi" in data
+        assert "aqi_category" in data
+        assert "pm25" in data
+        assert "station_name" in data
+        assert isinstance(data["aqi"], int)
+        assert data["aqi"] > 0
+        assert data["location"]["latitude"] == 28.5355
+        assert data["location"]["longitude"] == 77.241
+
+
+@pytest.mark.asyncio
 async def test_aqi_endpoint():
     """Verify live AQI and forecast endpoint."""
     transport = ASGITransport(app=app)

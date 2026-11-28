@@ -106,13 +106,75 @@ def calculate_damp_mop_benefit() -> CalculationDetail:
     )
 
 
+# Branded rapid transit systems in India; any other city dynamically derives "{City} Public Transit"
+METRO_SYSTEM_BRAND_MAP = {
+    "bengaluru": "Namma Metro",
+    "bangalore": "Namma Metro",
+    "delhi": "Delhi Metro",
+    "mumbai": "Mumbai Metro",
+    "kolkata": "Kolkata Metro",
+    "hyderabad": "Hyderabad Metro",
+    "chennai": "Chennai Metro",
+    "pune": "Pune Metro",
+    "jaipur": "Jaipur Metro",
+    "kochi": "Kochi Metro",
+    "cochin": "Kochi Metro",
+    "lucknow": "Lucknow Metro",
+    "ahmedabad": "Ahmedabad Metro",
+    "nagpur": "Nagpur Metro",
+    "kanpur": "Kanpur Metro",
+    "noida": "Noida Metro",
+    "mysuru": "Electric City Bus / Public Transit",
+    "mysore": "Electric City Bus / Public Transit",
+}
+
+
+def resolve_public_transit_name(location_name: Optional[str]) -> str:
+    """Dynamically determine the authentic public transit or metro name for any city in India."""
+    if not location_name:
+        return "City Electric Metro / Public Transit"
+
+    loc_lower = location_name.lower().strip()
+
+    # 1. Match official branded rapid transit systems
+    for city_key, brand_name in METRO_SYSTEM_BRAND_MAP.items():
+        if city_key in loc_lower:
+            return brand_name
+
+    # 2. For any other Indian city or district, extract city dynamically
+    parts = [p.strip() for p in location_name.split(",") if p.strip()]
+    city_candidate = parts[-1] if len(parts) > 1 else parts[0]
+
+    # Filter out state or country names
+    indian_states = [
+        "india", "karnataka", "maharashtra", "delhi", "rajasthan",
+        "tamil nadu", "uttar pradesh", "kerala", "gujarat", "bihar",
+        "west bengal", "punjab", "haryana", "telangana", "andhra pradesh"
+    ]
+    if city_candidate.lower() in indian_states and len(parts) > 1:
+        city_candidate = parts[-2] if len(parts) > 2 else parts[0]
+
+    if (
+        city_candidate
+        and len(city_candidate) < 25
+        and not any(bad in city_candidate.lower() for bad in ["gps", "location", "area"])
+    ):
+        return f"{city_candidate} Public Transit / Bus"
+
+    return "City Public Transit / Bus"
+
+
 def generate_impact_report(
-    completed_action_ids: List[str], ambient_pm25: float = 290.0
+    completed_action_ids: List[str],
+    ambient_pm25: float = 290.0,
+    location_name: Optional[str] = None,
 ) -> ImpactReportResponse:
     """Generate comprehensive, explainable impact report with Choice -> Effect -> Number."""
     breakdowns: List[ActionImpactBreakdown] = []
     total_co2 = 0.0
     exposure_reductions = []
+
+    transit_name = resolve_public_transit_name(location_name)
 
     # 1. Metro Transit
     if "act_transit" in completed_action_ids or not completed_action_ids:
@@ -121,8 +183,8 @@ def generate_impact_report(
         breakdowns.append(
             ActionImpactBreakdown(
                 action_id="act_transit",
-                action_title="Delhi Metro instead of Cab / Private Car",
-                choice_made="Chose underground electric Delhi Metro instead of private cab for 15 km round trip",
+                action_title=f"{transit_name} instead of Cab / Private Car",
+                choice_made=f"Chose clean electric {transit_name} instead of private cab for 15 km round trip",
                 effect_description="Avoided direct tailpipe exhaust, cut traffic queue exposure, and eliminated gasoline combustion",
                 number_highlight=f"-{transit_calc.value} kg CO₂ avoided",
                 calculation=transit_calc,

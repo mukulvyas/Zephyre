@@ -77,6 +77,7 @@ export interface SafeWindow {
   average_aqi: number;
   category: AqiCategory;
   reason: string;
+  caution_note?: string;
 }
 
 export interface HourlyForecastPoint {
