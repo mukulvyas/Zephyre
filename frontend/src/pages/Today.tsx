@@ -42,16 +42,16 @@ export const Today: React.FC<TodayProps> = ({ profile, onUpdateLocation }) => {
             const newLoc = {
               name: cleaned.locality,
               state: cleaned.state,
-              latitude: lat,
-              longitude: lon,
+              latitude: typeof cleaned.latitude === 'number' ? cleaned.latitude : lat,
+              longitude: typeof cleaned.longitude === 'number' ? cleaned.longitude : lon,
             };
-            profile.location = newLoc;
-            saveUserProfile(profile);
+            const updatedProfile = { ...profile, location: newLoc };
+            saveUserProfile(updatedProfile);
             if (onUpdateLocation) {
               onUpdateLocation(newLoc);
             }
             setHasDetectedGps(true);
-            await refreshAdvice();
+            await refreshAdvice(updatedProfile);
           } catch (err) {
             console.warn('GPS geocode failed:', err);
           } finally {
@@ -99,14 +99,14 @@ export const Today: React.FC<TodayProps> = ({ profile, onUpdateLocation }) => {
               const newLoc = {
                 name: cleaned.locality,
                 state: cleaned.state,
-                latitude: lat,
-                longitude: lon,
+                latitude: typeof cleaned.latitude === 'number' ? cleaned.latitude : lat,
+                longitude: typeof cleaned.longitude === 'number' ? cleaned.longitude : lon,
               };
-              profile.location = newLoc;
-              saveUserProfile(profile);
+              const updatedProfile = { ...profile, location: newLoc };
+              saveUserProfile(updatedProfile);
               if (onUpdateLocation) onUpdateLocation(newLoc);
               setHasDetectedGps(true);
-              await refreshAdvice();
+              await refreshAdvice(updatedProfile);
             } catch {
               await refreshAdvice();
             } finally {

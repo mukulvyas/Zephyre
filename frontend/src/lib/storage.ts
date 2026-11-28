@@ -45,16 +45,23 @@ export function cleanLocationName(
   rawState?: string,
   lat?: number,
   lon?: number
-): { locality: string; state: string } {
+): { locality: string; state: string; latitude?: number; longitude?: number } {
   let name = (rawName || '').trim();
   let state = (rawState || '').trim();
+  let latitude = lat;
+  let longitude = lon;
 
-  // If coordinates or text match Electronic City (12.81 - 12.89 N, 77.62 - 77.72 E) or bureaucratic Bangalore text
+  // If coordinates or text match Electronic City (12.81 - 12.89 N, 77.62 - 77.72 E) or Bangalore text
   if (
     (typeof lat === 'number' && typeof lon === 'number' && lat >= 12.81 && lat <= 12.89 && lon >= 77.62 && lon <= 77.72) ||
     /Bangalore Metropolitan|Anekal|Maragondanahalli|Electronic City/i.test(name)
   ) {
-    return { locality: 'Electronic City, Bengaluru', state: 'Karnataka' };
+    // If coordinates were left at Delhi default (~28.5), re-center to Electronic City Bengaluru
+    if (typeof lat === 'number' && Math.abs(lat - 28.5355) < 0.1) {
+      latitude = 12.8452;
+      longitude = 77.6602;
+    }
+    return { locality: 'Electronic City, Bengaluru', state: 'Karnataka', latitude, longitude };
   }
 
   // Clean authority and bureaucratic organizational text
@@ -70,6 +77,40 @@ export function cleanLocationName(
 
   if (!name) name = 'Bengaluru';
 
+  // Fix Delhi-default coordinates if city is Bengaluru, Mumbai, Pune, etc.
+  const isDelhiCoords = typeof lat === 'number' && Math.abs(lat - 28.5355) < 0.1;
+  if (isDelhiCoords) {
+    if (/bengaluru|bangalore/i.test(name)) {
+      latitude = 12.9716;
+      longitude = 77.5946;
+      state = 'Karnataka';
+    } else if (/mumbai|bandra/i.test(name)) {
+      latitude = 19.076;
+      longitude = 72.8777;
+      state = 'Maharashtra';
+    } else if (/pune/i.test(name)) {
+      latitude = 18.5204;
+      longitude = 73.8567;
+      state = 'Maharashtra';
+    } else if (/hyderabad/i.test(name)) {
+      latitude = 17.385;
+      longitude = 78.4867;
+      state = 'Telangana';
+    } else if (/chennai/i.test(name)) {
+      latitude = 13.0827;
+      longitude = 80.2707;
+      state = 'Tamil Nadu';
+    } else if (/kolkata/i.test(name)) {
+      latitude = 22.5726;
+      longitude = 88.3639;
+      state = 'West Bengal';
+    } else if (/mysur|mysore/i.test(name)) {
+      latitude = 12.2958;
+      longitude = 76.6394;
+      state = 'Karnataka';
+    }
+  }
+
   if (!state || state.toLowerCase() === 'india') {
     if (/bengaluru|bangalore|mysur/i.test(name)) state = 'Karnataka';
     else if (/delhi/i.test(name)) state = 'Delhi';
@@ -80,7 +121,7 @@ export function cleanLocationName(
     else state = 'Karnataka';
   }
 
-  return { locality: name, state };
+  return { locality: name, state, latitude, longitude };
 }
 
 export function loadUserProfile(): UserProfile {
@@ -96,6 +137,8 @@ export function loadUserProfile(): UserProfile {
       );
       activeProfile.location.name = cleaned.locality;
       activeProfile.location.state = cleaned.state;
+      if (typeof cleaned.latitude === 'number') activeProfile.location.latitude = cleaned.latitude;
+      if (typeof cleaned.longitude === 'number') activeProfile.location.longitude = cleaned.longitude;
       saveActiveUserProfile(activeProfile);
     }
     return activeProfile;
@@ -115,6 +158,8 @@ export function loadUserProfile(): UserProfile {
         );
         parsed.location.name = cleaned.locality;
         parsed.location.state = cleaned.state;
+        if (typeof cleaned.latitude === 'number') parsed.location.latitude = cleaned.latitude;
+        if (typeof cleaned.longitude === 'number') parsed.location.longitude = cleaned.longitude;
         localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(parsed));
         return parsed;
       }

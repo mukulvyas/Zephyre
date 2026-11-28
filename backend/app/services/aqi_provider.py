@@ -64,6 +64,32 @@ async def get_live_aqi(
     client: Optional[httpx.AsyncClient] = None,
 ) -> AQIReading:
     """Fetch live AQI with fallback chain."""
+    # Guard against coordinate-city mismatch (e.g. city is Bengaluru/Electronic City but coords were left at default Delhi)
+    loc_lower = city_name.lower()
+    is_delhi_coords = abs(latitude - 28.5355) < 0.1 and abs(longitude - 77.241) < 0.1
+    if is_delhi_coords:
+        if "bengaluru" in loc_lower or "bangalore" in loc_lower or "electronic city" in loc_lower:
+            latitude = 12.8452
+            longitude = 77.6602
+        elif "mumbai" in loc_lower or "bandra" in loc_lower:
+            latitude = 19.0760
+            longitude = 72.8777
+        elif "pune" in loc_lower:
+            latitude = 18.5204
+            longitude = 73.8567
+        elif "hyderabad" in loc_lower:
+            latitude = 17.3850
+            longitude = 78.4867
+        elif "chennai" in loc_lower:
+            latitude = 13.0827
+            longitude = 80.2707
+        elif "kolkata" in loc_lower:
+            latitude = 22.5726
+            longitude = 88.3639
+        elif "mysur" in loc_lower or "mysore" in loc_lower:
+            latitude = 12.2958
+            longitude = 76.6394
+
     # Check Demo Mode
     if settings.DEMO_MODE:
         target = settings.DEMO_AQI_CITY.lower().strip() or (

@@ -342,6 +342,41 @@ export async function getLiveAqi(
 }
 
 export async function getDailyAdvice(profile: UserProfile): Promise<DailyAdviceResponse> {
+  // Guard against coordinate-city mismatch if city name was updated without new GPS
+  const loc = profile.location;
+  if (loc && typeof loc.latitude === 'number' && Math.abs(loc.latitude - 28.5355) < 0.1) {
+    const locLower = (loc.name || '').toLowerCase();
+    if (locLower.includes('bengaluru') || locLower.includes('bangalore') || locLower.includes('electronic city')) {
+      loc.latitude = 12.8452;
+      loc.longitude = 77.6602;
+      loc.state = 'Karnataka';
+    } else if (locLower.includes('mumbai') || locLower.includes('bandra')) {
+      loc.latitude = 19.076;
+      loc.longitude = 72.8777;
+      loc.state = 'Maharashtra';
+    } else if (locLower.includes('pune')) {
+      loc.latitude = 18.5204;
+      loc.longitude = 73.8567;
+      loc.state = 'Maharashtra';
+    } else if (locLower.includes('hyderabad')) {
+      loc.latitude = 17.385;
+      loc.longitude = 78.4867;
+      loc.state = 'Telangana';
+    } else if (locLower.includes('chennai')) {
+      loc.latitude = 13.0827;
+      loc.longitude = 80.2707;
+      loc.state = 'Tamil Nadu';
+    } else if (locLower.includes('kolkata')) {
+      loc.latitude = 22.5726;
+      loc.longitude = 88.3639;
+      loc.state = 'West Bengal';
+    } else if (locLower.includes('mysur') || locLower.includes('mysore')) {
+      loc.latitude = 12.2958;
+      loc.longitude = 76.6394;
+      loc.state = 'Karnataka';
+    }
+  }
+
   try {
     const res = await fetchWithTimeout(`${API_BASE}/api/advice/daily`, {
       method: 'POST',

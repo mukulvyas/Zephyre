@@ -9,22 +9,28 @@ export function useAdvice(profile: UserProfile) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refreshAdvice = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getDailyAdvice(profile);
-      setAdvice(data);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch daily advice');
-    } finally {
-      setLoading(false);
-    }
-  }, [profile]);
+  const locKey = `${profile.location?.name}_${profile.location?.latitude}_${profile.location?.longitude}`;
+
+  const refreshAdvice = useCallback(
+    async (customProfile?: UserProfile) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const active = customProfile || profile;
+        const data = await getDailyAdvice(active);
+        setAdvice(data);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Failed to fetch daily advice');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [profile, locKey]
+  );
 
   useEffect(() => {
     refreshAdvice();
-  }, [refreshAdvice]);
+  }, [locKey, refreshAdvice]);
 
   const toggleTask = useCallback((taskId: string) => {
     setCheckedTasks((prev) => {
