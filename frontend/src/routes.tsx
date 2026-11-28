@@ -59,13 +59,12 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
         <Route
           path="/"
           element={
-            !isLoggedIn ? (
-              <Navigate to="/login" replace />
-            ) : profile.isOnboarded ? (
-              <Today profile={profile} />
-            ) : (
-              <Navigate to="/onboarding" replace />
-            )
+            <Today
+              profile={profile}
+              onUpdateLocation={(loc) =>
+                onUpdateProfile({ ...profile, location: loc })
+              }
+            />
           }
         />
         <Route

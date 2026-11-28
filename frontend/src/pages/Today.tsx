@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { UserProfile } from '../types';
 import { useAdvice } from '../hooks/useAdvice';
 import { AqiGauge } from '../components/AqiGauge';
@@ -13,35 +13,119 @@ import { cleanLocationName, saveUserProfile } from '../lib/storage';
 
 interface TodayProps {
   profile: UserProfile;
+  onUpdateLocation?: (loc: { name: string; state: string; latitude: number; longitude: number }) => void;
 }
 
-export const Today: React.FC<TodayProps> = ({ profile }) => {
+export const Today: React.FC<TodayProps> = ({ profile, onUpdateLocation }) => {
   const { advice, checkedTasks, toggleTask, loading, error, refreshAdvice } = useAdvice(profile);
   const [copied, setCopied] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [hasDetectedGps, setHasDetectedGps] = useState(false);
+
+  // Live GPS Detector
+  const requestGps = useCallback(
+    async (silent = false) => {
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        if (!silent) alert('Geolocation is not supported by your browser.');
+        return;
+      }
+
+      setIsLocating(true);
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          try {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+            const freshLoc = await reverseGeocodeLocation(lat, lon);
+            const cleaned = cleanLocationName(freshLoc.name, freshLoc.state, lat, lon);
+            const newLoc = {
+              name: cleaned.locality,
+              state: cleaned.state,
+              latitude: lat,
+              longitude: lon,
+            };
+            profile.location = newLoc;
+            saveUserProfile(profile);
+            if (onUpdateLocation) {
+              onUpdateLocation(newLoc);
+            }
+            setHasDetectedGps(true);
+            await refreshAdvice();
+          } catch (err) {
+            console.warn('GPS geocode failed:', err);
+          } finally {
+            setIsLocating(false);
+          }
+        },
+        (err) => {
+          console.warn('GPS position error:', err);
+          setIsLocating(false);
+          if (!silent && err.code === err.PERMISSION_DENIED) {
+            alert('Location permission was denied. Please allow location access in your browser address bar.');
+          }
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+      );
+    },
+    [profile, onUpdateLocation, refreshAdvice]
+  );
+
+  // Auto-detect on first mount if still on dummy default New Delhi
+  useEffect(() => {
+    const isDelhiDemo =
+      profile.location.name?.includes('Greater Kailash') ||
+      (Math.abs(profile.location.latitude - 28.5355) < 0.01 &&
+        Math.abs(profile.location.longitude - 77.241) < 0.01);
+
+    if (isDelhiDemo) {
+      requestGps(true);
+    }
+  }, [profile.location.name, profile.location.latitude, profile.location.longitude, requestGps]);
 
   const handleManualRefresh = async () => {
     if (isRefreshing || loading) return;
     setIsRefreshing(true);
     try {
-      if (profile.location.latitude && profile.location.longitude) {
-        try {
-          const freshLoc = await reverseGeocodeLocation(
-            profile.location.latitude,
-            profile.location.longitude
-          );
-          if (freshLoc && freshLoc.name && !freshLoc.name.includes('Authority')) {
-            profile.location.name = freshLoc.name;
-            if (freshLoc.state) profile.location.state = freshLoc.state;
-            saveUserProfile(profile);
-          }
-        } catch {
-          // ignore geocode error
-        }
+      // First try to detect device GPS directly
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            try {
+              const lat = pos.coords.latitude;
+              const lon = pos.coords.longitude;
+              const freshLoc = await reverseGeocodeLocation(lat, lon);
+              const cleaned = cleanLocationName(freshLoc.name, freshLoc.state, lat, lon);
+              const newLoc = {
+                name: cleaned.locality,
+                state: cleaned.state,
+                latitude: lat,
+                longitude: lon,
+              };
+              profile.location = newLoc;
+              saveUserProfile(profile);
+              if (onUpdateLocation) onUpdateLocation(newLoc);
+              setHasDetectedGps(true);
+              await refreshAdvice();
+            } catch {
+              await refreshAdvice();
+            } finally {
+              setIsRefreshing(false);
+            }
+          },
+          async () => {
+            // Geolocation denied or timed out, refresh current location
+            await refreshAdvice();
+            setIsRefreshing(false);
+          },
+          { enableHighAccuracy: true, timeout: 6000 }
+        );
+      } else {
+        await refreshAdvice();
+        setIsRefreshing(false);
       }
-      await refreshAdvice();
-    } finally {
-      setTimeout(() => setIsRefreshing(false), 600);
+    } catch {
+      setIsRefreshing(false);
     }
   };
 
@@ -141,9 +225,30 @@ export const Today: React.FC<TodayProps> = ({ profile }) => {
                 {cleanLocality}
               </span>
             </div>
-            <span className="text-[10px] font-bold text-primary bg-primary-fixed/80 px-2 py-0.5 rounded-full flex-shrink-0">
-              Live GPS
-            </span>
+            <button
+              type="button"
+              onClick={() => requestGps(false)}
+              disabled={isLocating}
+              title="Click to detect current GPS location"
+              className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 flex items-center gap-1 transition active:scale-95 cursor-pointer ${
+                isLocating
+                  ? 'bg-amber-100 text-amber-800 animate-pulse'
+                  : hasDetectedGps || !profile.location.name.includes('Greater Kailash')
+                  ? 'bg-primary-fixed/80 text-primary hover:bg-primary-fixed'
+                  : 'bg-secondary text-on-secondary shadow-xs'
+              }`}
+            >
+              {isLocating ? (
+                <>
+                  <RotateCw className="w-2.5 h-2.5 animate-spin" />
+                  <span>Locating...</span>
+                </>
+              ) : hasDetectedGps || !profile.location.name.includes('Greater Kailash') ? (
+                'Live GPS'
+              ) : (
+                '📍 Detect GPS'
+              )}
+            </button>
           </div>
 
           {/* Line 2: State & Country */}
