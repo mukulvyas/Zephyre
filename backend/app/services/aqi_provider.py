@@ -132,36 +132,68 @@ async def get_live_aqi(
                     data = resp.json()
                     if data.get("status") == "ok":
                         d = data["data"]
-                        iaqi = d.get("iaqi", {})
-                        pm25_val = iaqi.get("pm25", {}).get("v")
-                        pm10_val = iaqi.get("pm10", {}).get("v")
-                        hum = iaqi.get("h", {}).get("v")
-                        temp = iaqi.get("t", {}).get("v")
-                        stn = d.get("city", {}).get("name", city_name)
+                        stn_geo = d.get("city", {}).get("geo", [])
+                        valid_station = True
+                        calc_dist = 4.2
 
-                        # Re-calculate with Indian CPCB scale rather than raw US-AQI
-                        if pm25_val is not None:
-                            cpcb_aqi, dom_pol = calculate_cpcb_aqi(pm25=float(pm25_val), pm10=float(pm10_val) if pm10_val else None)
-                        else:
-                            cpcb_aqi = int(d.get("aqi", 150))
-                            dom_pol = "PM2.5"
+                        # Verify station is actually within 60 km of the requested location
+                        if stn_geo and len(stn_geo) >= 2:
+                            try:
+                                import math
+                                stn_lat, stn_lon = float(stn_geo[0]), float(stn_geo[1])
+                                dlat = math.radians(stn_lat - latitude)
+                                dlon = math.radians(stn_lon - longitude)
+                                a = (
+                                    math.sin(dlat / 2) ** 2
+                                    + math.cos(math.radians(latitude))
+                                    * math.cos(math.radians(stn_lat))
+                                    * math.sin(dlon / 2) ** 2
+                                )
+                                c = 2 * math.asin(math.sqrt(max(0.0, min(1.0, a))))
+                                calc_dist = round(6371 * c, 1)
+                                if calc_dist > 60:
+                                    valid_station = False
+                                    logger.warning(
+                                        "WAQI returned distant station '%s' (%.1f km away from %.4f, %.4f). Rejecting distant station.",
+                                        d.get("city", {}).get("name"),
+                                        calc_dist,
+                                        latitude,
+                                        longitude,
+                                    )
+                            except Exception as dist_err:
+                                logger.warning("Could not calculate WAQI station distance: %s", dist_err)
 
-                        reading = AQIReading(
-                            aqi=cpcb_aqi,
-                            category=get_aqi_category(cpcb_aqi),
-                            pm25=float(pm25_val) if pm25_val else 85.0,
-                            pm10=float(pm10_val) if pm10_val else 140.0,
-                            humidity=float(hum) if hum is not None else 65.0,
-                            temperature=float(temp) if temp is not None else 22.0,
-                            dominant_pollutant=dom_pol,
-                            station_name=stn,
-                            distance_km=3.2,
-                            is_modelled=False,
-                            source="waqi",
-                            data_freshness_text="12m ago",
-                        )
-                        aqi_cache.set(cache_key, reading)
-                        return reading
+                        if valid_station:
+                            iaqi = d.get("iaqi", {})
+                            pm25_val = iaqi.get("pm25", {}).get("v")
+                            pm10_val = iaqi.get("pm10", {}).get("v")
+                            hum = iaqi.get("h", {}).get("v")
+                            temp = iaqi.get("t", {}).get("v")
+                            stn = d.get("city", {}).get("name", city_name)
+
+                            # Re-calculate with Indian CPCB scale rather than raw US-AQI
+                            if pm25_val is not None:
+                                cpcb_aqi, dom_pol = calculate_cpcb_aqi(pm25=float(pm25_val), pm10=float(pm10_val) if pm10_val else None)
+                            else:
+                                cpcb_aqi = int(d.get("aqi", 150))
+                                dom_pol = "PM2.5"
+
+                            reading = AQIReading(
+                                aqi=cpcb_aqi,
+                                category=get_aqi_category(cpcb_aqi),
+                                pm25=float(pm25_val) if pm25_val else 85.0,
+                                pm10=float(pm10_val) if pm10_val else 140.0,
+                                humidity=float(hum) if hum is not None else 65.0,
+                                temperature=float(temp) if temp is not None else 22.0,
+                                dominant_pollutant=dom_pol,
+                                station_name=stn,
+                                distance_km=calc_dist,
+                                is_modelled=False,
+                                source="waqi",
+                                data_freshness_text="12m ago",
+                            )
+                            aqi_cache.set(cache_key, reading)
+                            return reading
             except Exception as e:
                 logger.warning("WAQI fetch failed: %s, falling back to Open-Meteo", str(e))
 

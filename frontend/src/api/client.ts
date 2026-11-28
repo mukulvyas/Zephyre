@@ -267,7 +267,16 @@ export async function getLiveAqi(
         data.reading.source !== 'cached_offline' &&
         !data.reading.station_name?.includes('Cached standard')
       ) {
-        return data;
+        const isBangalore =
+          /bengaluru|bangalore|electronic city/i.test(city) ||
+          (lat < 15 && lon > 76 && lon < 79);
+        if (isBangalore && data.reading.station_name?.includes('Delhi')) {
+          console.warn(
+            'Backend returned Delhi station for Bangalore, fetching direct from Open-Meteo...'
+          );
+        } else {
+          return data;
+        }
       }
       console.warn('Backend returned cache fallback AQI, switching to direct Open-Meteo browser fetch...');
     }
@@ -392,7 +401,18 @@ export async function getDailyAdvice(profile: UserProfile): Promise<DailyAdviceR
         !data.aqi_reading.station_name?.includes('Cached standard') &&
         !data.aqi_reading.station_name?.includes('Offline Cache')
       ) {
-        return data;
+        const isBangalore =
+          /bengaluru|bangalore|electronic city/i.test(profile.location.name) ||
+          (profile.location.latitude < 15 &&
+            profile.location.longitude > 76 &&
+            profile.location.longitude < 79);
+        if (isBangalore && data.aqi_reading.station_name?.includes('Delhi')) {
+          console.warn(
+            'Backend daily advice returned Delhi station for Bangalore, recomputing with live Open-Meteo data...'
+          );
+        } else {
+          return data;
+        }
       }
       console.warn('Backend returned cached standard advice, computing with live air data...');
     }
