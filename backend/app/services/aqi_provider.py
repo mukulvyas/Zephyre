@@ -267,7 +267,12 @@ async def get_live_aqi(
             await http_client.aclose()
 
     # Default fallback if internet completely unavailable
-    default_profile = DEMO_PROFILES.get("delhi")
+    target = (
+        "bengaluru"
+        if "bengaluru" in loc_lower or "bangalore" in loc_lower or "electronic city" in loc_lower or "karnataka" in loc_lower
+        else ("mumbai" if "mumbai" in loc_lower or "pune" in loc_lower or "maharashtra" in loc_lower else "delhi")
+    )
+    default_profile = DEMO_PROFILES.get(target, DEMO_PROFILES["delhi"])
     aqi_def = default_profile["aqi"]
     return AQIReading(
         aqi=aqi_def,
