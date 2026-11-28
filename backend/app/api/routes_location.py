@@ -7,12 +7,12 @@ import httpx
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
+from app.services.aqi_provider import get_live_aqi
 from app.services.geocoding import (
     GeocodingResult,
     reverse_geocode_indian_location,
     search_indian_locations,
 )
-from app.services.aqi_provider import get_live_aqi
 
 router = APIRouter(prefix="/api/location", tags=["location"])
 

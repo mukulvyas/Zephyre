@@ -1,6 +1,7 @@
 """AQI Data and Hourly Forecast Routes."""
 
 from typing import Optional
+
 from fastapi import APIRouter, Query
 
 from app.services.aqi_provider import get_live_aqi

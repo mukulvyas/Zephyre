@@ -14,7 +14,7 @@ Particulate & Filtration Assumptions:
 - Damp mopping vs dry broom sweeping: Dry broom re-suspends up to 70% of floor dust into PM10 and PM2.5 breathing height (1.0m to 1.5m) for 45-60 minutes.
 """
 
-from typing import List
+from typing import List, Optional
 
 from app.models.impact import (
     ActionImpactBreakdown,
